@@ -134,7 +134,7 @@ function Recomendacoes({ musicas, idsFavoritas, onFavoritar, carregando, erro, j
     conteudo = (
       <p className="vazio">
         {MODO_DEMO
-          ? 'Não encontrei nada parecido na demonstração. Tente palavras como rock, pop, piano, dance, sad, calm, love ou clique num exemplo.'
+          ? 'Não encontrei nada parecido na demonstração. Tente o nome de uma banda, palavras como rock, pop, piano, dance, sad, calm, love, ou clique num exemplo.'
           : 'Nenhuma música encontrada. Tente outra busca.'}
       </p>
     )
