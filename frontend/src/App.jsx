@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import { recomendarPorTexto, obterCapa, consultasDemo } from './api'
+import { recomendarPorTexto, obterCapa, consultasDemo, MODO_DEMO } from './api'
 
 const HUMORES = ['Todos', 'Animado', 'Alegre', 'Intenso', 'Calmo']
 
@@ -37,7 +37,7 @@ function Busca({ texto, setTexto, aoBuscar, carregando, humor, setHumor, sugesto
 
       {sugestoes.length > 0 && (
         <>
-          <p>Exemplos de busca (sem o servidor ligado, só estas consultas funcionam):</p>
+          <p>Exemplos de busca (sem o servidor ligado, a busca usa a consulta pré-calculada mais próxima):</p>
           <div className="chips">
             {sugestoes.map((s) => (
               <button key={s} className="chip" onClick={() => aoBuscar(s)}>
@@ -122,7 +122,7 @@ function CardMusica({ musica, favorita, onFavoritar }) {
   )
 }
 
-function Recomendacoes({ musicas, idsFavoritas, onFavoritar, carregando, erro, jaBuscou }) {
+function Recomendacoes({ musicas, idsFavoritas, onFavoritar, carregando, erro, jaBuscou, aviso }) {
   let conteudo
   if (carregando) {
     conteudo = <p className="vazio">Buscando recomendações...</p>
@@ -131,19 +131,28 @@ function Recomendacoes({ musicas, idsFavoritas, onFavoritar, carregando, erro, j
   } else if (!jaBuscou) {
     conteudo = <p className="vazio">Digite algo e clique em Buscar.</p>
   } else if (musicas.length === 0) {
-    conteudo = <p className="vazio">Nenhuma música encontrada. Tente outra busca.</p>
+    conteudo = (
+      <p className="vazio">
+        {MODO_DEMO
+          ? 'Não encontrei nada parecido na demonstração. Tente palavras como rock, pop, piano, dance, sad, calm, love ou clique num exemplo.'
+          : 'Nenhuma música encontrada. Tente outra busca.'}
+      </p>
+    )
   } else {
     conteudo = (
-      <div className="grade">
-        {musicas.map((m) => (
-          <CardMusica
-            key={m.id}
-            musica={m}
-            favorita={idsFavoritas.includes(m.id)}
-            onFavoritar={onFavoritar}
-          />
-        ))}
-      </div>
+      <>
+        {aviso && <p className="vazio">{aviso}</p>}
+        <div className="grade">
+          {musicas.map((m) => (
+            <CardMusica
+              key={m.id}
+              musica={m}
+              favorita={idsFavoritas.includes(m.id)}
+              onFavoritar={onFavoritar}
+            />
+          ))}
+        </div>
+      </>
     )
   }
 
@@ -189,6 +198,7 @@ function App() {
   const [erro, setErro] = useState('')
   const [jaBuscou, setJaBuscou] = useState(false)
   const [sugestoes, setSugestoes] = useState([])
+  const [aviso, setAviso] = useState('')
 
   // Carrega as consultas de exemplo (vêm do demo.json)
   useEffect(() => {
@@ -205,8 +215,15 @@ function App() {
     setErro('')
     try {
       const dados = await recomendarPorTexto(frase, 30)
+      const usada = dados.consultaUsada
+      setAviso(
+        usada && usada !== frase.toLowerCase()
+          ? `Não há resultados pré-calculados para “${frase}”. Mostrando a consulta mais próxima: “${usada}”.`
+          : ''
+      )
       setResultados(dados.map((m) => ({ ...m, id: `${m.titulo}|${m.artista}` })))
     } catch {
+      setAviso('')
       setErro('Não foi possível falar com a API. Ela está rodando?')
       setResultados([])
     } finally {
@@ -248,6 +265,7 @@ function App() {
           carregando={carregando}
           erro={erro}
           jaBuscou={jaBuscou}
+          aviso={aviso}
         />
         <Favoritas musicas={favoritas} onFavoritar={alternarFavorita} />
       </main>

@@ -33,10 +33,70 @@ export async function consultasDemo() {
   return Object.keys(await carregarDemo());
 }
 
+const IGNORAR = new Set([
+  "music", "musica", "musicas", "song", "songs", "the", "for", "and", "a", "an",
+  "to", "of", "in", "with", "de", "da", "do", "para", "com", "um", "uma", "e",
+  "que", "pra",
+]);
+
+// Palavras em português (sem acento) e gêneros -> termos usados nas consultas da demo
+const SINONIMOS = {
+  triste: "sad", tristeza: "sad", melancolica: "sad", melancolico: "sad",
+  feliz: "happy", alegre: "happy", animada: "upbeat", animado: "upbeat",
+  calma: "calm", calmo: "calm", tranquila: "calm", tranquilo: "calm",
+  relaxante: "relaxing", relaxar: "relaxing",
+  danca: "dance", dancar: "dance", dancante: "dance", edm: "dance",
+  festa: "party", balada: "party", rap: "hip", trap: "hip",
+  academia: "gym", treino: "workout", malhar: "workout",
+  estudar: "study", estudo: "study", foco: "study",
+  dormir: "sleep", sono: "sleep", amor: "love",
+  romantica: "romantic", romantico: "romantic",
+  verao: "summer", praia: "beach", viagem: "trip", estrada: "road",
+  chuva: "rainy", chuvoso: "rainy", violao: "guitar",
+  acustico: "acoustic", acustica: "acoustic",
+  eletronica: "electronic", eletronico: "electronic",
+  pesado: "heavy", metal: "heavy", agressivo: "aggressive", agressiva: "aggressive",
+  energetico: "energetic", energetica: "energetic", energia: "energetic",
+  lenta: "slow", lento: "slow", nostalgia: "nostalgic", saudade: "nostalgic",
+  latino: "latin", ritmo: "rhythm", funk: "funky", emocionante: "emotional",
+  "80": "80s",
+};
+
+function tokens(texto) {
+  return texto
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // tira acentos
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t && !IGNORAR.has(t))
+    .map((t) => SINONIMOS[t] ?? t);
+}
+
+function melhorConsulta(q, chaves) {
+  const entrada = new Set(tokens(q));
+  let melhor = null;
+  let melhorPontos = 0;
+  for (const chave of chaves) {
+    const alvo = tokens(chave);
+    const comuns = alvo.filter((t) => entrada.has(t)).length;
+    if (comuns === 0) continue;
+    const pontos = comuns + comuns / alvo.length; // desempate: cobre mais da consulta
+    if (pontos > melhorPontos) {
+      melhor = chave;
+      melhorPontos = pontos;
+    }
+  }
+  return melhor;
+}
+
 async function buscarDemo(q) {
   const demo = await carregarDemo();
-  return demo[q.trim().toLowerCase()] ?? [];
+  const exata = q.trim().toLowerCase();
+  const chave = demo[exata] ? exata : melhorConsulta(q, Object.keys(demo));
+  if (!chave) return [];
+  return Object.assign([...demo[chave]], { consultaUsada: chave });
 }
+
 
 async function buscar(rota, params) {
   const url = `${API}${rota}?${new URLSearchParams(params)}`;
