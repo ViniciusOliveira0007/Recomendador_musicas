@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import { recomendarPorTexto, obterCapa } from './api'
+import { recomendarPorTexto, obterCapa, consultasDemo } from './api'
 
 const HUMORES = ['Todos', 'Animado', 'Alegre', 'Intenso', 'Calmo']
 
@@ -17,7 +17,7 @@ function Cabecalho() {
   )
 }
 
-function Busca({ texto, setTexto, aoBuscar, carregando, humor, setHumor }) {
+function Busca({ texto, setTexto, aoBuscar, carregando, humor, setHumor, sugestoes }) {
   return (
     <section id="busca" className="busca">
       <h2>O que você quer ouvir hoje?</h2>
@@ -34,6 +34,19 @@ function Busca({ texto, setTexto, aoBuscar, carregando, humor, setHumor }) {
       <button className="chip ativo" onClick={aoBuscar} disabled={carregando}>
         {carregando ? 'Buscando...' : 'Buscar'}
       </button>
+
+      {sugestoes.length > 0 && (
+        <>
+          <p>Exemplos de busca (sem o servidor ligado, só estas consultas funcionam):</p>
+          <div className="chips">
+            {sugestoes.map((s) => (
+              <button key={s} className="chip" onClick={() => aoBuscar(s)}>
+                {s}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <div className="chips">
         {HUMORES.map((h) => (
@@ -52,24 +65,24 @@ function Busca({ texto, setTexto, aoBuscar, carregando, humor, setHumor }) {
 
 function CardMusica({ musica, favorita, onFavoritar }) {
   const [tocando, setTocando] = useState(false)
-  const [imagem, setImagem] = useState(null)
+  const [imagem, setImagem] = useState(musica.capa_url || null)
 
   useEffect(() => {
     let ativo = true
-    if (musica.spotify_id) {
+    if (musica.spotify_id && !musica.capa_url) {
       obterCapa(musica.spotify_id)
         .then((url) => ativo && setImagem(url))
         .catch(() => {})
     }
     return () => { ativo = false }
-  }, [musica.spotify_id])
+  }, [musica.spotify_id, musica.capa_url])
 
   return (
     <article className="card">
       <div className="capa">
         {imagem ? <img src={imagem} alt={`Capa de ${musica.titulo}`} /> : musica.capa}
       </div>
-     
+
       <h3>{musica.titulo}</h3>
       <p className="artista">{musica.artista}</p>
       <div className="tags">
@@ -175,10 +188,18 @@ function App() {
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
   const [jaBuscou, setJaBuscou] = useState(false)
+  const [sugestoes, setSugestoes] = useState([])
 
-  async function aoBuscar() {
-    const frase = texto.trim()
+  // Carrega as consultas de exemplo (vêm do demo.json)
+  useEffect(() => {
+    consultasDemo().then(setSugestoes).catch(() => {})
+  }, [])
+
+  // Aceita uma frase pronta (clique num exemplo) ou usa o que está no campo
+  async function aoBuscar(fraseExtra) {
+    const frase = (typeof fraseExtra === 'string' ? fraseExtra : texto).trim()
     if (frase.length < 2) return
+    setTexto(frase)
 
     setCarregando(true)
     setErro('')
@@ -218,6 +239,7 @@ function App() {
           carregando={carregando}
           humor={humor}
           setHumor={setHumor}
+          sugestoes={sugestoes}
         />
         <Recomendacoes
           musicas={musicasFiltradas}
