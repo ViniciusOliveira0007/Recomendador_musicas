@@ -4,62 +4,34 @@ import { recomendarPorTexto, obterCapa, consultasDemo, MODO_DEMO } from './api'
 
 const HUMORES = ['Todos', 'Animado', 'Alegre', 'Intenso', 'Calmo']
 
-function Cabecalho() {
+// Usadas só se o demo.json não carregar
+const SUGESTOES_PADRAO = ['energetic dance music', 'calm acoustic songs', 'sad piano songs']
+
+function Icon({ name, size = 20 }) {
+  const paths = {
+    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
+    arrow: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
+    play: <path d="m9 7 8 5-8 5V7Z" fill="currentColor" stroke="none" />,
+    close: <><path d="M6 6l12 12" /><path d="M18 6 6 18" /></>,
+    heart: <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.7-7.5 1.1-1.1a5.5 5.5 0 0 0 0-7.8Z" />,
+    headphones: <><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><path d="M18 19h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3v4a3 3 0 0 1-3 3ZM6 19h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H4v4a3 3 0 0 0 3 3Z" /></>,
+    sparkle: <><path d="m12 3 1.2 3.8L17 8l-3.8 1.2L12 13l-1.2-3.8L7 8l3.8-1.2L12 3Z" /><path d="m5 14 .8 2.2L8 17l-2.2.8L5 20l-.8-2.2L2 17l2.2-.8L5 14Z" /></>,
+  }
   return (
-    <header className="cabecalho">
-      <h1>🎵 MusicMatch</h1>
-      <nav>
-        <a href="#busca">Buscar</a>
-        <a href="#recomendacoes">Recomendações</a>
-        <a href="#favoritas">Favoritas</a>
-      </nav>
-    </header>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[name]}
+    </svg>
   )
 }
 
-function Busca({ texto, setTexto, aoBuscar, carregando, humor, setHumor, sugestoes }) {
+function Capa({ imagem, musica, onErro }) {
+  if (imagem) {
+    return <img className="cover-img" src={imagem} alt={`Capa de ${musica.titulo}`} loading="lazy" onError={onErro} />
+  }
   return (
-    <section id="busca" className="busca">
-      <h2>O que você quer ouvir hoje?</h2>
-      <p>Descreva o tipo de música que procura (funciona melhor em inglês).</p>
-
-      <input
-        type="text"
-        placeholder="Ex.: energetic dance music, calm acoustic songs..."
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && aoBuscar()}
-      />
-
-      <button className="chip ativo" onClick={aoBuscar} disabled={carregando}>
-        {carregando ? 'Buscando...' : 'Buscar'}
-      </button>
-
-      {sugestoes.length > 0 && (
-        <>
-          <p>Exemplos de busca (sem o servidor ligado, a busca usa a consulta pré-calculada mais próxima):</p>
-          <div className="chips">
-            {sugestoes.map((s) => (
-              <button key={s} className="chip" onClick={() => aoBuscar(s)}>
-                {s}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
-      <div className="chips">
-        {HUMORES.map((h) => (
-          <button
-            key={h}
-            className={h === humor ? 'chip ativo' : 'chip'}
-            onClick={() => setHumor(h)}
-          >
-            {h}
-          </button>
-        ))}
-      </div>
-    </section>
+    <div className="cover-fallback" aria-hidden="true">
+      <span>{musica.capa || musica.titulo.charAt(0)}</span>
+    </div>
   )
 }
 
@@ -67,6 +39,7 @@ function CardMusica({ musica, favorita, onFavoritar }) {
   const [tocando, setTocando] = useState(false)
   const [imagem, setImagem] = useState(musica.capa_url || null)
 
+  // Mantém a lógica original: se não veio capa, pede ao servidor
   useEffect(() => {
     let ativo = true
     if (musica.spotify_id && !musica.capa_url) {
@@ -77,116 +50,61 @@ function CardMusica({ musica, favorita, onFavoritar }) {
     return () => { ativo = false }
   }, [musica.spotify_id, musica.capa_url])
 
+  const podeTocar = Boolean(musica.spotify_id)
+
   return (
-    <article className="card">
-      <div className="capa">
-        {imagem ? <img src={imagem} alt={`Capa de ${musica.titulo}`} /> : musica.capa}
+    <article className="track-card">
+      <div className="art-wrap" onClick={podeTocar ? () => setTocando((t) => !t) : undefined}>
+        <Capa imagem={imagem} musica={musica} onErro={() => setImagem(null)} />
+        <span className="art-grain" />
+        {podeTocar && (
+          <button
+            className={`play-button ${tocando ? 'is-on' : ''}`}
+            aria-label={tocando ? `Fechar player de ${musica.titulo}` : `Ouvir ${musica.titulo}`}
+          >
+            <Icon name={tocando ? 'close' : 'play'} size={tocando ? 20 : 25} />
+          </button>
+        )}
       </div>
 
-      <h3>{musica.titulo}</h3>
-      <p className="artista">{musica.artista}</p>
-      <div className="tags">
+      {tocando && (
+        <iframe
+          className="spotify-embed"
+          title={`${musica.titulo} no Spotify`}
+          src={`https://open.spotify.com/embed/track/${musica.spotify_id}`}
+          width="100%"
+          height="80"
+          allow="encrypted-media"
+          loading="lazy"
+        />
+      )}
+
+      <div className="track-copy">
+        <div>
+          <h3>{musica.titulo}</h3>
+          <p>{musica.artista}</p>
+        </div>
+        <button
+          className={`heart-button ${favorita ? 'is-favorite' : ''}`}
+          aria-label={favorita ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+          onClick={() => onFavoritar(musica)}
+        >
+          <Icon name="heart" size={18} />
+        </button>
+      </div>
+
+      <div className="track-meta">
         <span>{musica.genero}</span>
         <span>{musica.humor}</span>
       </div>
 
-      {musica.spotify_id ? (
-        tocando ? (
-          <iframe
-            className="player"
-            title={`${musica.titulo} no Spotify`}
-            src={`https://open.spotify.com/embed/track/${musica.spotify_id}`}
-            width="100%"
-            height="80"
-            allow="encrypted-media"
-            loading="lazy"
-          />
-        ) : (
-          <button className="ouvir" onClick={() => setTocando(true)}>
-            ▶ Ouvir
-          </button>
-        )
-      ) : (
-        <a className="ouvir" href={musica.link} target="_blank" rel="noreferrer">
+      {!podeTocar && musica.link && (
+        <a className="link-spotify" href={musica.link} target="_blank" rel="noreferrer">
           Abrir no Spotify
         </a>
       )}
-
-      <button
-        className={favorita ? 'favoritar ativo' : 'favoritar'}
-        onClick={() => onFavoritar(musica)}
-      >
-        {favorita ? '♥ Favorita' : '♡ Favoritar'}
-      </button>
     </article>
   )
-}
-
-function Recomendacoes({ musicas, idsFavoritas, onFavoritar, carregando, erro, jaBuscou, aviso }) {
-  let conteudo
-  if (carregando) {
-    conteudo = <p className="vazio">Buscando recomendações...</p>
-  } else if (erro) {
-    conteudo = <p className="vazio">{erro}</p>
-  } else if (!jaBuscou) {
-    conteudo = <p className="vazio">Digite algo e clique em Buscar.</p>
-  } else if (musicas.length === 0) {
-    conteudo = (
-      <p className="vazio">
-        {MODO_DEMO
-          ? 'Não encontrei nada parecido na demonstração. Tente o nome de uma banda, palavras como rock, pop, piano, dance, sad, calm, love, ou clique num exemplo.'
-          : 'Nenhuma música encontrada. Tente outra busca.'}
-      </p>
-    )
-  } else {
-    conteudo = (
-      <>
-        {aviso && <p className="vazio">{aviso}</p>}
-        <div className="grade">
-          {musicas.map((m) => (
-            <CardMusica
-              key={m.id}
-              musica={m}
-              favorita={idsFavoritas.includes(m.id)}
-              onFavoritar={onFavoritar}
-            />
-          ))}
-        </div>
-      </>
-    )
-  }
-
-  return (
-    <section id="recomendacoes">
-      <h2>Recomendações para você</h2>
-      {conteudo}
-    </section>
-  )
-}
-
-function Favoritas({ musicas, onFavoritar }) {
-  return (
-    <section id="favoritas">
-      <h2>Sua playlist ({musicas.length})</h2>
-
-      {musicas.length === 0 ? (
-        <p className="vazio">Clique em ♡ nas músicas para montar sua playlist.</p>
-      ) : (
-        <ul className="playlist">
-          {musicas.map((m) => (
-            <li key={m.id}>
-              <span>{m.capa} {m.titulo} — {m.artista}</span>
-              <button onClick={() => onFavoritar(m)}>Remover</button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-function Rodape() {
-  return <footer className="rodape">Projeto de recomendação de músicas · feito com React</footer>
 }
 
 function App() {
@@ -200,7 +118,7 @@ function App() {
   const [sugestoes, setSugestoes] = useState([])
   const [aviso, setAviso] = useState('')
 
-  // Carrega as consultas de exemplo (vêm do demo.json)
+  // Consultas de exemplo (vêm do demo.json)
   useEffect(() => {
     consultasDemo().then(setSugestoes).catch(() => {})
   }, [])
@@ -232,10 +150,13 @@ function App() {
     }
   }
 
+  function enviar(event) {
+    event.preventDefault()
+    aoBuscar()
+  }
+
   // Os chips de humor filtram o que a API já devolveu
-  const musicasFiltradas = resultados.filter(
-    (m) => humor === 'Todos' || m.humor === humor
-  )
+  const musicasFiltradas = resultados.filter((m) => humor === 'Todos' || m.humor === humor)
 
   function alternarFavorita(musica) {
     if (favoritas.some((f) => f.id === musica.id)) {
@@ -245,32 +166,137 @@ function App() {
     }
   }
 
+  const idsFavoritas = favoritas.map((f) => f.id)
+  // Na demonstração os exemplos são o caminho garantido: mostra todos
+  const chipsExemplo = sugestoes.length ? sugestoes : SUGESTOES_PADRAO
+
+  const renderCard = (m) => (
+    <CardMusica key={m.id} musica={m} favorita={idsFavoritas.includes(m.id)} onFavoritar={alternarFavorita} />
+  )
+
+  let conteudo
+  if (carregando) {
+    conteudo = <p className="status">Buscando recomendações…</p>
+  } else if (erro) {
+    conteudo = <p className="status status-error">{erro}</p>
+  } else if (musicasFiltradas.length === 0) {
+    conteudo = (
+      <p className="status">
+        {resultados.length > 0
+          ? `Nenhuma música com o humor “${humor}” nesta busca. Escolha outro humor ou “Todos”.`
+          : MODO_DEMO
+            ? 'Não encontrei nada parecido na demonstração. Tente o nome de uma banda, palavras como rock, pop, piano, dance, sad, calm, love, ou clique num exemplo.'
+            : 'Nenhuma música encontrada. Tente outra busca.'}
+      </p>
+    )
+  } else {
+    conteudo = <div className="track-grid">{musicasFiltradas.map(renderCard)}</div>
+  }
+
   return (
-    <>
-      <Cabecalho />
+    <div className="app-shell">
+      <header className="site-header">
+        <a className="brand" href="#" aria-label="VYBE início">
+          <span className="brand-mark"><i /><i /><i /></span>
+          <span>VYBE</span>
+        </a>
+        <nav aria-label="Navegação principal">
+          <a className="active" href="#descobrir">Descobrir</a>
+          <a href="#favoritos">Favoritos{favoritas.length > 0 && ` (${favoritas.length})`}</a>
+        </nav>
+        <button className="profile-button" aria-label="Abrir perfil">
+          <span>V</span>
+          <i />
+        </button>
+      </header>
+
       <main>
-        <Busca
-          texto={texto}
-          setTexto={setTexto}
-          aoBuscar={aoBuscar}
-          carregando={carregando}
-          humor={humor}
-          setHumor={setHumor}
-          sugestoes={sugestoes}
-        />
-        <Recomendacoes
-          musicas={musicasFiltradas}
-          idsFavoritas={favoritas.map((f) => f.id)}
-          onFavoritar={alternarFavorita}
-          carregando={carregando}
-          erro={erro}
-          jaBuscou={jaBuscou}
-          aviso={aviso}
-        />
-        <Favoritas musicas={favoritas} onFavoritar={alternarFavorita} />
+        <section className="hero" id="descobrir">
+          <div className="hero-aura aura-one" />
+          <div className="hero-aura aura-two" />
+          <div className="eyebrow"><Icon name="sparkle" size={15} /> Descubra seu próximo som</div>
+          <h1>O que você quer<br /><em>ouvir agora?</em></h1>
+          <p className="hero-intro">Descreva o clima, o momento ou a sensação.<br />A gente encontra a trilha sonora perfeita para você.</p>
+          <form className="search-box" onSubmit={enviar}>
+            <Icon name="search" size={22} />
+            <input
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              aria-label="Descreva o que quer ouvir"
+              placeholder="Ex.: energetic dance music, calm acoustic songs..."
+            />
+            <button type="submit" aria-label="Buscar recomendações" disabled={carregando}>
+              <Icon name="arrow" size={22} />
+            </button>
+          </form>
+          <div className="suggestions">
+            <span>{MODO_DEMO ? 'Exemplos' : 'Experimente'}</span>
+            {chipsExemplo.map((s) => (
+              <button key={s} onClick={() => aoBuscar(s)}>{s}</button>
+            ))}
+          </div>
+          <p className="hint">
+            Funciona melhor em inglês.
+            {MODO_DEMO &&
+              ' Sem o servidor ligado, a busca usa a consulta pré-calculada mais próxima. Você também pode digitar o nome de uma banda ou clicar num exemplo.'}
+          </p>
+        </section>
+
+        <section className="genre-section">
+          <div className="section-heading compact">
+            <div>
+              <span className="section-kicker">Ou escolha um caminho</span>
+              <h2>Explore por humor</h2>
+            </div>
+          </div>
+          <div className="genre-list">
+            {HUMORES.map((h) => (
+              <button key={h} className={h === humor ? 'active' : ''} onClick={() => setHumor(h)}>
+                {h}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="recommendations" id="recomendacoes" aria-live="polite">
+          <div className="section-heading">
+            <div>
+              <span className="section-kicker">Feito para o seu momento</span>
+              <h2>Recomendações para você</h2>
+            </div>
+            <p>Uma seleção baseada no que você descreveu.</p>
+          </div>
+          {!jaBuscou && !carregando ? (
+            <p className="status">Digite algo e clique na seta para buscar.</p>
+          ) : (
+            <>
+              {aviso && !carregando && <p className="status aviso">{aviso}</p>}
+              {conteudo}
+            </>
+          )}
+        </section>
+
+        <section className="recommendations" id="favoritos">
+          <div className="section-heading">
+            <div>
+              <span className="section-kicker">Guardadas por você</span>
+              <h2>Sua playlist ({favoritas.length})</h2>
+            </div>
+          </div>
+          {favoritas.length === 0 ? (
+            <p className="status">Clique no coração das músicas para montar sua playlist.</p>
+          ) : (
+            <div className="track-grid">{favoritas.map(renderCard)}</div>
+          )}
+        </section>
       </main>
-      <Rodape />
-    </>
+
+      <footer>
+        <a className="brand footer-brand" href="#"><span className="brand-mark"><i /><i /><i /></span><span>VYBE</span></a>
+        <p><Icon name="headphones" size={17} /> Projeto de recomendação de músicas · feito com React</p>
+        <span>© 2026 VYBE</span>
+      </footer>
+    </div>
   )
 }
 
